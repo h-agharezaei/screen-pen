@@ -9,8 +9,13 @@ enum Screenshot {
             return completion(nil)
         }
         let mouse = NSEvent.mouseLocation
-        // screencapture counts displays from 1, with the main display first, like NSScreen.
-        let display = (NSScreen.screens.firstIndex { NSMouseInRect(mouse, $0.frame, false) } ?? 0) + 1
+        let screens = NSScreen.screens
+        guard let main = screens.first else { return completion(CocoaError(.featureUnsupported)) }
+        // Coordinates, because the display numbers of screencapture need not follow the order of NSScreen.
+        // screencapture measures from the top left of the main display, AppKit from its bottom left.
+        let area = (screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? main).frame
+        let rect = [area.minX, main.frame.maxY - area.maxY, area.width, area.height]
+            .map { String(Int($0)) }.joined(separator: ",")
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
         format.dateFormat = "yyyy-MM-dd HH.mm.ss"
@@ -21,7 +26,7 @@ enum Screenshot {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-            process.arguments = ["-x", "-D", String(display), file.path]
+            process.arguments = ["-x", "-R\(rect)", file.path]
             process.terminationHandler = { _ in
                 DispatchQueue.main.async {
                     toolbar.orderFrontRegardless()

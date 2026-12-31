@@ -29,10 +29,8 @@ final class OverlayPanel: NSPanel {
 
         let container = NSView(frame: frame)
         container.wantsLayer = true
-        for view in [ink, live] {
-            view.autoresizingMask = [.width, .height]
-            container.addSubview(view)
-        }
+        container.addSubview(ink)
+        container.addSubview(live)
         contentView = container
         setFrame(screen.frame, display: false)
         refresh()
@@ -50,43 +48,75 @@ final class OverlayPanel: NSPanel {
         contentView?.layer?.backgroundColor = fill.cgColor
         ink.isHidden = !state.inkVisible
         live.isHidden = !state.inkVisible
-        live.needsDisplay = true
+        live.redraw(nil)
     }
 
-    func inkChanged(_ area: CGRect?) {
-        if let area {
-            ink.setNeedsDisplay(area.offsetBy(dx: -frame.minX, dy: -frame.minY))
-        } else {
-            ink.needsDisplay = true
+    func inkChanged(_ area: CGRect?) { ink.redraw(area) }
+    func liveChanged(_ area: CGRect?) { live.redraw(area) }
+}
+
+/// A screen-sized view made of small tiles. Redrawing a part of one large layer makes AppKit copy the
+/// whole layer first, which costs more than the drawing; a small tile is cheap to redraw completely.
+class TiledView: NSView {
+    private static let tileSize: CGFloat = 256
+
+    private final class Tile: NSView {
+        override func draw(_ dirtyRect: NSRect) {
+            guard let ctx = NSGraphicsContext.current?.cgContext, let origin = window?.frame.origin,
+                  let owner = superview as? TiledView else { return }
+            let area = frame.offsetBy(dx: origin.x, dy: origin.y)
+            ctx.clip(to: bounds)
+            ctx.translateBy(x: -area.minX, y: -area.minY)
+            owner.drawContent(in: ctx, area: area)
         }
     }
 
-    func liveChanged() { live.needsDisplay = true }
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        for x in stride(from: 0, to: frame.width, by: Self.tileSize) {
+            for y in stride(from: 0, to: frame.height, by: Self.tileSize) {
+                let tile = Tile(frame: NSRect(x: x, y: y, width: min(Self.tileSize, frame.width - x),
+                                              height: min(Self.tileSize, frame.height - y)))
+                tile.wantsLayer = true
+                addSubview(tile)
+            }
+        }
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    // The tiles only draw; the mouse belongs to the whole view.
+    override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
+
+    /// Redraws the tiles that touch `area`, in global coordinates, or all of them for nil.
+    func redraw(_ area: CGRect?) {
+        guard let origin = window?.frame.origin else { return }
+        let local = area?.offsetBy(dx: -origin.x, dy: -origin.y)
+        for tile in subviews where local?.intersects(tile.frame) ?? true { tile.needsDisplay = true }
+    }
+
+    /// Draws everything that touches `area`, in global coordinates.
+    func drawContent(in ctx: CGContext, area: CGRect) {}
 }
 
 /// Finished items, and the eraser while it moves (it has to cut into them).
-final class InkView: NSView {
+final class InkView: TiledView {
     private let state: AppState
 
     init(frame: NSRect, state: AppState) {
         self.state = state
         super.init(frame: frame)
-        wantsLayer = true
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    override func draw(_ dirtyRect: NSRect) {
-        guard let ctx = NSGraphicsContext.current?.cgContext, let origin = window?.frame.origin else { return }
-        ctx.clip(to: dirtyRect)
-        ctx.translateBy(x: -origin.x, y: -origin.y)
-        let area = dirtyRect.offsetBy(dx: origin.x, dy: origin.y)
-        for item in state.document.items where item.bounds.intersects(area) { item.draw(in: ctx) }
-        if let item = state.live, item.tool == .eraser { item.draw(in: ctx) }
+    override func drawContent(in ctx: CGContext, area: CGRect) {
+        for item in state.document.items where item.bounds.intersects(area) { item.draw(in: ctx, area: area) }
+        if let item = state.live, item.tool == .eraser { item.draw(in: ctx, area: area) }
     }
 }
 
 /// The stroke in progress, fading strokes and the brush preview. Receives the mouse.
-final class LiveView: NSView {
+final class LiveView: TiledView {
     private let state: AppState
     private let onText: (CGPoint) -> Void
     private var brush: CGPoint?
@@ -95,7 +125,6 @@ final class LiveView: NSView {
         self.state = state
         self.onText = onText
         super.init(frame: frame)
-        wantsLayer = true
         addTrackingArea(NSTrackingArea(
             rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseMoved, .mouseEnteredAndExited, .cursorUpdate],
             owner: self))
@@ -113,22 +142,28 @@ final class LiveView: NSView {
     override func mouseExited(with event: NSEvent) { moveBrush(nil) }
 
     private func moveBrush(_ point: CGPoint?) {
+        redrawBrush()
         brush = point
-        needsDisplay = true
+        redrawBrush()
+    }
+
+    private func redrawBrush() {
+        if let brush { redraw(brushRect(at: brush).insetBy(dx: -4, dy: -4)) }
     }
 
     override func mouseDown(with event: NSEvent) {
         let point = location(event)
         if state.tool == .text { return onText(point) }
         state.live = state.makeItem(at: point)
-        strokeChanged(at: point)
+        strokeChanged(at: point, from: nil)
     }
 
     override func mouseDragged(with event: NSEvent) {
         guard state.live != nil else { return }
         let point = location(event)
+        let before = state.live
         state.live?.extend(to: point, constrained: event.modifierFlags.contains(.shift))
-        strokeChanged(at: point)
+        strokeChanged(at: point, from: before)
     }
 
     override func mouseUp(with event: NSEvent) {
@@ -136,28 +171,34 @@ final class LiveView: NSView {
         state.live = nil
         state.commit(item)
         if item.tool == .eraser { state.onInkChange?(item.bounds) }
-        state.onLiveChange?()
+        state.onLiveChange?(item.bounds)
+        redrawBrush()
     }
 
-    private func strokeChanged(at point: CGPoint) {
-        brush = point
-        if let item = state.live, item.tool == .eraser {
-            state.onInkChange?(Item.bounds(of: item.points.suffix(4), width: item.width))
+    private func strokeChanged(at point: CGPoint, from before: Item?) {
+        moveBrush(point)
+        guard let item = state.live else { return }
+        // A new point changes only the end of a freehand stroke, but all of a shape.
+        var area = Item.bounds(of: item.points.suffix(4), width: item.width)
+        if let before, !item.tool.isFreehand { area = area.union(before.bounds) }
+        if item.tool == .eraser { state.onInkChange?(area) } else { state.onLiveChange?(area) }
+    }
+
+    override func drawContent(in ctx: CGContext, area: CGRect) {
+        for stroke in state.fading {
+            stroke.item.draw(in: ctx, opacity: state.fadeOpacity(end: stroke.end), area: area)
         }
-        state.onLiveChange?()
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        guard let ctx = NSGraphicsContext.current?.cgContext, let origin = window?.frame.origin else { return }
-        ctx.translateBy(x: -origin.x, y: -origin.y)
-        for stroke in state.fading { stroke.item.draw(in: ctx, opacity: state.fadeOpacity(end: stroke.end)) }
-        if let item = state.live, item.tool != .eraser { item.draw(in: ctx) }
+        if let item = state.live, item.tool != .eraser { item.draw(in: ctx, area: area) }
         if state.isDrawing, let brush, state.tool != .text { drawBrush(at: brush, in: ctx) }
     }
 
-    private func drawBrush(at point: CGPoint, in ctx: CGContext) {
+    private func brushRect(at point: CGPoint) -> CGRect {
         let d = max(state.tool.width(for: state.size), 4)
-        let rect = CGRect(x: point.x - d / 2, y: point.y - d / 2, width: d, height: d)
+        return CGRect(x: point.x - d / 2, y: point.y - d / 2, width: d, height: d)
+    }
+
+    private func drawBrush(at point: CGPoint, in ctx: CGContext) {
+        let rect = brushRect(at: point)
         if state.tool != .eraser && state.live == nil {
             ctx.setFillColor(state.color.withAlphaComponent(state.tool == .highlighter ? 0.4 : 1).cgColor)
             ctx.fillEllipse(in: rect)

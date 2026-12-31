@@ -25,7 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSEvent.isMouseCoalescingEnabled = false // Every mouse sample, for smoother strokes.
 
         state.onInkChange = { [weak self] area in self?.overlays.forEach { $0.inkChanged(area) } }
-        state.onLiveChange = { [weak self] in self?.overlays.forEach { $0.liveChanged() } }
+        state.onLiveChange = { [weak self] area in self?.overlays.forEach { $0.liveChanged(area) } }
         // objectWillChange fires before the change, so read the state on the next turn.
         subscription = state.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in self?.stateChanged() }
 
