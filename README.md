@@ -41,7 +41,9 @@ While drawing:
 ## Permissions
 
 Drawing needs none. Screenshots need Screen Recording (System Settings > Privacy & Security).
-The app is signed ad hoc, so macOS may ask for it again after a rebuild.
+Without a certificate the app is signed ad hoc, and macOS asks for it again after a rebuild. To avoid that,
+create a certificate once: Keychain Access > Certificate Assistant > Create a Certificate, name `ScreenPen Dev`,
+type Code Signing. `build-app.sh` then uses it (set `SIGN_IDENTITY` for another name).
 
 ## Layout
 
