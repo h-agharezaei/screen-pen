@@ -66,6 +66,31 @@ item(.eraser, [CGPoint(x: 400, y: 80), CGPoint(x: 500, y: 80)], 40).draw(in: ctx
 check(alpha(450, 80) == 0, "the eraser leaves full transparency")
 check(alpha(200, 80) == 255, "the eraser leaves the rest alone")
 
+// Redrawing in tiles must give the same picture as drawing everything at once.
+func render(_ tiles: [CGRect], _ item: Item) -> [UInt8] {
+    let c = CGContext(data: nil, width: 400, height: 300, bitsPerComponent: 8, bytesPerRow: 1600,
+                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    for tile in tiles {
+        c.saveGState()
+        c.clip(to: tile)
+        item.draw(in: c, area: tile)
+        c.restoreGState()
+    }
+    return Array(UnsafeRawBufferPointer(start: c.data!, count: 1600 * 300))
+}
+let tiles = (0..<8).flatMap { x in (0..<6).map { CGRect(x: x * 50, y: $0 * 50, width: 50, height: 50) } }
+let knot = (0...300).map { i -> CGPoint in
+    let t = Double(i) / 20
+    return CGPoint(x: 200 + 170 * sin(t * 1.3), y: 150 + 120 * sin(t * 1.9))
+}
+for tool in [Tool.pen, .highlighter] {
+    let whole = render([CGRect(x: 0, y: 0, width: 400, height: 300)], item(tool, knot, 14))
+    let worst = zip(whole, render(tiles, item(tool, knot, 14))).map { abs(Int($0) - Int($1)) }.max()!
+    check(worst <= 8, "\(tool) redrawn in parts looks the same (largest difference \(worst) of 255)")
+}
+check(render(tiles, item(.pen, [CGPoint(x: 210, y: 160)], 14)).contains(255), "a dot is drawn in parts too")
+
 if let path = CommandLine.arguments.dropFirst().first {
     let png = NSBitmapImageRep(cgImage: ctx.makeImage()!).representation(using: .png, properties: [:])!
     try! png.write(to: URL(fileURLWithPath: path))

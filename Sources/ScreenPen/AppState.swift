@@ -51,7 +51,7 @@ final class AppState: ObservableObject {
 
     /// Called with the changed area, or nil when everything must be redrawn.
     var onInkChange: ((CGRect?) -> Void)?
-    var onLiveChange: (() -> Void)?
+    var onLiveChange: ((CGRect?) -> Void)?
 
     private let defaults = UserDefaults.standard
     private var fadeTimer: Timer?
@@ -90,7 +90,7 @@ final class AppState: ObservableObject {
         fading.removeAll()
         live = nil
         inkChanged(nil)
-        onLiveChange?()
+        onLiveChange?(nil)
     }
 
     private func inkChanged(_ area: CGRect?) {
@@ -107,8 +107,10 @@ final class AppState: ObservableObject {
         guard fadeTimer == nil else { return }
         let timer = Timer(timeInterval: 1 / 30, repeats: true) { [weak self] timer in
             guard let self else { return timer.invalidate() }
+            // Strokes that are still whole need no redraw.
+            let changed = self.fading.filter { self.fadeOpacity(end: $0.end) < 1 }
             self.fading.removeAll { self.fadeOpacity(end: $0.end) <= 0 }
-            self.onLiveChange?()
+            changed.forEach { self.onLiveChange?($0.item.bounds) }
             if self.fading.isEmpty {
                 timer.invalidate()
                 self.fadeTimer = nil

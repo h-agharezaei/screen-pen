@@ -96,7 +96,9 @@ public struct Item {
         ]))
     }
 
-    public func draw(in ctx: CGContext, opacity: CGFloat = 1) {
+    /// `area` is the part being redrawn. Freehand strokes skip everything outside it, so only
+    /// the nearby pieces of a long stroke cost time. The caller must clip to it.
+    public func draw(in ctx: CGContext, opacity: CGFloat = 1, area: CGRect = .infinite) {
         guard let start = points.first, let end = points.last else { return }
         ctx.saveGState()
         defer { ctx.restoreGState() }
@@ -112,7 +114,7 @@ public struct Item {
             ctx.setBlendMode(.clear)
             fallthrough
         case .pen, .highlighter, .fadingPen:
-            ctx.addPath(smoothPath)
+            ctx.addPath(smoothPath(in: area.insetBy(dx: -width, dy: -width)))
             ctx.strokePath()
         case .line:
             ctx.move(to: start)
@@ -132,14 +134,34 @@ public struct Item {
     }
 
     /// Curves through the midpoints, so fast strokes have no visible corners.
-    private var smoothPath: CGPath {
+    /// Leaves out the pieces that do not touch `area`.
+    private func smoothPath(in area: CGRect) -> CGPath {
         let path = CGMutablePath()
-        path.move(to: points[0])
-        for i in points.indices.dropFirst().dropLast() {
-            let mid = CGPoint(x: (points[i].x + points[i + 1].x) / 2, y: (points[i].y + points[i + 1].y) / 2)
-            path.addQuadCurve(to: mid, control: points[i])
+        var from = points[0]
+        var connected = false
+        func add(to end: CGPoint, control: CGPoint) {
+            // A curve stays inside the box of its three points.
+            let touches = max(from.x, control.x, end.x) >= area.minX && min(from.x, control.x, end.x) <= area.maxX
+                && max(from.y, control.y, end.y) >= area.minY && min(from.y, control.y, end.y) <= area.maxY
+            if touches {
+                if !connected { path.move(to: from) }
+                path.addQuadCurve(to: end, control: control)
+            }
+            connected = touches
+            from = end
         }
-        path.addLine(to: points[points.count - 1])
+        for i in points.indices.dropFirst().dropLast() {
+            add(to: CGPoint(x: (points[i].x + points[i + 1].x) / 2, y: (points[i].y + points[i + 1].y) / 2),
+                control: points[i])
+        }
+        let last = points[points.count - 1]
+        if last == from {
+            // A click: a line of no length still draws a round dot.
+            if !connected { path.move(to: from) }
+            path.addLine(to: last)
+        } else {
+            add(to: last, control: last)
+        }
         return path
     }
 
