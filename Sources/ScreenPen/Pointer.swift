@@ -50,6 +50,7 @@ private final class PointerPanel: NSPanel {
 
     private let highlight = CALayer()
     private let shade = CALayer()
+    private var spotlight = false
 
     init(screen: NSScreen) {
         super.init(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel],
@@ -64,10 +65,9 @@ private final class PointerPanel: NSPanel {
         animationBehavior = .none
         ignoresMouseEvents = true
 
-        // A ring with a border wide enough to cover every screen from any pointer position.
+        // A ring with a border wide enough to cover this screen from any pointer position on it.
         // Only its position changes, so nothing full-screen is redrawn while the mouse moves.
-        let all = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
-        let reach = hypot(all.width, all.height)
+        let reach = hypot(screen.frame.width, screen.frame.height)
         let side = Self.spotlightSize + 2 * reach
         shade.bounds = CGRect(x: 0, y: 0, width: side, height: side)
         shade.cornerRadius = side / 2
@@ -92,9 +92,10 @@ private final class PointerPanel: NSPanel {
     override func constrainFrameRect(_ rect: NSRect, to screen: NSScreen?) -> NSRect { rect }
 
     func show(highlight showsHighlight: Bool, spotlight: Bool) {
+        self.spotlight = spotlight
         withoutAnimation {
             highlight.isHidden = !showsHighlight
-            shade.isHidden = !spotlight
+            if !spotlight { shade.isHidden = true }
         }
     }
 
@@ -103,6 +104,8 @@ private final class PointerPanel: NSPanel {
         let local = CGPoint(x: point.x - frame.minX, y: point.y - frame.minY)
         let color = pressed ? NSColor.systemOrange : .systemYellow
         withoutAnimation {
+            // Only the monitor with the pointer is dimmed.
+            shade.isHidden = !spotlight || !NSMouseInRect(point, frame, false)
             shade.position = local
             highlight.position = local
             highlight.backgroundColor = color.withAlphaComponent(pressed ? 0.55 : 0.35).cgColor

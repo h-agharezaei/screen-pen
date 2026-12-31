@@ -19,9 +19,9 @@ Work everywhere (⌃⌥ + key):
 | Z | Undo |
 | C | Clear all |
 | H | Show or hide the drawing |
-| W | Board: none, white, black |
+| W | Board on the monitor under the mouse: none, white, black |
 | M | Highlight the mouse; it turns orange on a click |
-| L | Spotlight: dim everything except around the mouse |
+| L | Spotlight: dim the monitor under the mouse, except around it |
 | S | Screenshot to the Desktop and clipboard |
 | B | Show or hide the toolbar |
 

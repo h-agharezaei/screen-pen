@@ -13,6 +13,15 @@ enum Board: String, CaseIterable {
     }
 }
 
+extension NSScreen {
+    var displayID: CGDirectDisplayID? { deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID }
+
+    static var underMouse: NSScreen? {
+        let mouse = NSEvent.mouseLocation
+        return screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? screens.first
+    }
+}
+
 /// Everything the toolbar, the menu and the overlays share.
 final class AppState: ObservableObject {
     static let palette: [NSColor] = [
@@ -37,7 +46,9 @@ final class AppState: ObservableObject {
 
     @Published var isDrawing = false
     @Published var inkVisible = true
-    @Published var board = Board.none
+    @Published private(set) var board = Board.none
+    /// The one monitor that shows the board.
+    @Published private(set) var boardDisplay: CGDirectDisplayID?
     @Published var highlightsPointer = false
     @Published var spotlight = false
     @Published var tool: Tool { didSet { defaults.set(tool.rawValue, forKey: "tool") } }
@@ -81,6 +92,17 @@ final class AppState: ObservableObject {
             inkChanged(item.bounds)
         }
     }
+
+    /// Shows the next board on `display`. A board on another monitor moves here first, unchanged.
+    func cycleBoard(on display: CGDirectDisplayID?) {
+        if board == .none || boardDisplay == display {
+            let all = Board.allCases
+            board = all[(all.firstIndex(of: board)! + 1) % all.count]
+        }
+        boardDisplay = display
+    }
+
+    func hideBoard() { board = .none }
 
     func undo() { document.undo(); inkChanged(nil) }
     func redo() { document.redo(); inkChanged(nil) }

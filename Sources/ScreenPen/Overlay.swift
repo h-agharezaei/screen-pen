@@ -8,11 +8,13 @@ final class OverlayPanel: NSPanel {
         [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
 
     private let state: AppState
+    private let display: CGDirectDisplayID?
     private let ink: InkView
     private let live: LiveView
 
     init(screen: NSScreen, state: AppState, onText: @escaping (CGPoint) -> Void) {
         self.state = state
+        display = screen.displayID
         let frame = NSRect(origin: .zero, size: screen.frame.size)
         ink = InkView(frame: frame, state: state)
         live = LiveView(frame: frame, state: state, onText: onText)
@@ -44,7 +46,8 @@ final class OverlayPanel: NSPanel {
     func refresh() {
         ignoresMouseEvents = !state.isDrawing
         // While drawing, an almost invisible fill makes the window server deliver every click here.
-        let fill = state.board.color ?? NSColor(white: 0, alpha: state.isDrawing ? 0.01 : 0)
+        let board = state.boardDisplay == display ? state.board.color : nil
+        let fill = board ?? NSColor(white: 0, alpha: state.isDrawing ? 0.01 : 0)
         contentView?.layer?.backgroundColor = fill.cgColor
         ink.isHidden = !state.inkVisible
         live.isHidden = !state.inkVisible
