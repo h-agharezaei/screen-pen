@@ -1,0 +1,120 @@
+import AppKit
+import ScreenPenCore
+
+enum Board: String, CaseIterable {
+    case none, white, black
+
+    var color: NSColor? {
+        switch self {
+        case .none: return nil
+        case .white: return .white
+        case .black: return NSColor(white: 0.1, alpha: 1)
+        }
+    }
+}
+
+/// Everything the toolbar, the menu and the overlays share.
+final class AppState: ObservableObject {
+    static let palette: [NSColor] = [
+        NSColor(srgbRed: 0.93, green: 0.16, blue: 0.22, alpha: 1),
+        NSColor(srgbRed: 1.00, green: 0.55, blue: 0.10, alpha: 1),
+        NSColor(srgbRed: 1.00, green: 0.84, blue: 0.10, alpha: 1),
+        NSColor(srgbRed: 0.16, green: 0.73, blue: 0.36, alpha: 1),
+        NSColor(srgbRed: 0.12, green: 0.53, blue: 0.96, alpha: 1),
+        NSColor(srgbRed: 0.62, green: 0.32, blue: 0.90, alpha: 1),
+        NSColor(srgbRed: 0.00, green: 0.00, blue: 0.00, alpha: 1),
+        NSColor(srgbRed: 1.00, green: 1.00, blue: 1.00, alpha: 1),
+    ]
+    static let sizes: [CGFloat] = [3, 5, 9, 16]
+    /// Seconds a fading stroke stays whole, then the seconds it takes to disappear.
+    static let fadeHold = 1.2, fadeDuration = 0.8
+
+    let document = Document()
+    /// Finished fading strokes; they never enter the document or its history.
+    private(set) var fading: [(item: Item, end: TimeInterval)] = []
+    /// The stroke being drawn now.
+    var live: Item?
+
+    @Published var isDrawing = false
+    @Published var inkVisible = true
+    @Published var board = Board.none
+    @Published var highlightsPointer = false
+    @Published var spotlight = false
+    @Published var tool: Tool { didSet { defaults.set(tool.rawValue, forKey: "tool") } }
+    @Published var size: CGFloat { didSet { defaults.set(Double(size), forKey: "size") } }
+    @Published var color: NSColor {
+        didSet {
+            let c = color.usingColorSpace(.sRGB) ?? color
+            defaults.set([c.redComponent, c.greenComponent, c.blueComponent].map(Double.init), forKey: "color")
+        }
+    }
+
+    /// Called with the changed area, or nil when everything must be redrawn.
+    var onInkChange: ((CGRect?) -> Void)?
+    var onLiveChange: (() -> Void)?
+
+    private let defaults = UserDefaults.standard
+    private var fadeTimer: Timer?
+
+    init() {
+        tool = Tool(rawValue: defaults.string(forKey: "tool") ?? "") ?? .pen
+        let storedSize = CGFloat(defaults.double(forKey: "size"))
+        size = AppState.sizes.contains(storedSize) ? storedSize : 5
+        if let c = defaults.array(forKey: "color") as? [Double], c.count == 3 {
+            color = NSColor(srgbRed: c[0], green: c[1], blue: c[2], alpha: 1)
+        } else {
+            color = AppState.palette[0]
+        }
+    }
+
+    func makeItem(at point: CGPoint) -> Item {
+        Item(tool: tool, points: [point], color: color.cgColor, width: tool.width(for: size))
+    }
+
+    func commit(_ item: Item) {
+        guard !item.isEmpty else { return }
+        if item.tool == .fadingPen {
+            fading.append((item, ProcessInfo.processInfo.systemUptime))
+            startFading()
+        } else {
+            document.add(item)
+            inkChanged(item.bounds)
+        }
+    }
+
+    func undo() { document.undo(); inkChanged(nil) }
+    func redo() { document.redo(); inkChanged(nil) }
+
+    func clear() {
+        document.clear()
+        fading.removeAll()
+        live = nil
+        inkChanged(nil)
+        onLiveChange?()
+    }
+
+    private func inkChanged(_ area: CGRect?) {
+        objectWillChange.send()
+        onInkChange?(area)
+    }
+
+    func fadeOpacity(end: TimeInterval) -> CGFloat {
+        let age = ProcessInfo.processInfo.systemUptime - end
+        return CGFloat(min(1, max(0, 1 - (age - AppState.fadeHold) / AppState.fadeDuration)))
+    }
+
+    private func startFading() {
+        guard fadeTimer == nil else { return }
+        let timer = Timer(timeInterval: 1 / 30, repeats: true) { [weak self] timer in
+            guard let self else { return timer.invalidate() }
+            self.fading.removeAll { self.fadeOpacity(end: $0.end) <= 0 }
+            self.onLiveChange?()
+            if self.fading.isEmpty {
+                timer.invalidate()
+                self.fadeTimer = nil
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        fadeTimer = timer
+    }
+}
