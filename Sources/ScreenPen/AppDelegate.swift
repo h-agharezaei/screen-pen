@@ -78,7 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             keyCatcher.makeKeyAndOrderFront(nil)
         } else {
             state.isDrawing = false
-            state.board = .none // A board would hide the apps the user is going back to.
+            state.hideBoard() // A board would hide the apps the user is going back to.
             keyCatcher.orderOut(nil)
         }
     }
@@ -95,10 +95,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func cycleBoard() {
-        let all = Board.allCases
-        let next = all[(all.firstIndex(of: state.board)! + 1) % all.count]
-        if next != .none { setDrawing(true) }
-        state.board = next
+        state.cycleBoard(on: NSScreen.underMouse?.displayID)
+        if state.board != .none { setDrawing(true) }
     }
 
     @objc private func toggleToolbar() {
@@ -119,6 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func screensChanged() {
         textEditor.finish(keep: true)
         state.live = nil
+        if !NSScreen.screens.contains(where: { $0.displayID == state.boardDisplay }) { state.hideBoard() }
         rebuildOverlays()
         toolbar.keepOnScreen()
         if state.isDrawing { keyCatcher.makeKeyAndOrderFront(nil) }

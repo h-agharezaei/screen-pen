@@ -8,12 +8,9 @@ enum Screenshot {
             CGRequestScreenCaptureAccess()
             return completion(nil)
         }
-        let mouse = NSEvent.mouseLocation
-        let screens = NSScreen.screens
-        guard let main = screens.first else { return completion(CocoaError(.featureUnsupported)) }
+        guard let main = NSScreen.screens.first, let area = NSScreen.underMouse?.frame else { return completion(CocoaError(.featureUnsupported)) }
         // Coordinates, because the display numbers of screencapture need not follow the order of NSScreen.
         // screencapture measures from the top left of the main display, AppKit from its bottom left.
-        let area = (screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? main).frame
         let rect = [area.minX, main.frame.maxY - area.maxY, area.width, area.height]
             .map { String(Int($0)) }.joined(separator: ",")
         let format = DateFormatter()
