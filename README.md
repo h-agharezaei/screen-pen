@@ -23,6 +23,7 @@ Work everywhere (⌃⌥ + key):
 | M | Highlight the mouse; it turns orange on a click |
 | L | Spotlight: dim the monitor under the mouse, except around it |
 | S | Screenshot to the Desktop and clipboard |
+| A | The same for an area: drag a rectangle, or press Esc to cancel |
 | B | Show or hide the toolbar |
 
 While drawing:

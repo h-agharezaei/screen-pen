@@ -39,7 +39,8 @@ struct ToolbarActions {
     var pickTool: (Tool) -> Void
     var cycleBoard: () -> Void
     var customColor: () -> Void
-    var screenshot: () -> Void
+    /// True for an area that the user selects.
+    var screenshot: (Bool) -> Void
 }
 
 struct ToolbarView: View {
@@ -138,7 +139,8 @@ struct ToolbarView: View {
                    selected: state.highlightsPointer) { state.highlightsPointer.toggle() }
             button("flashlight.on.fill", "Spotlight (⌃⌥L)",
                    selected: state.spotlight) { state.spotlight.toggle() }
-            button("camera", "Screenshot (⌃⌥S)", action: actions.screenshot)
+            button("camera", "Screenshot (⌃⌥S)") { actions.screenshot(false) }
+            button("rectangle.dashed", "Screenshot of an area (⌃⌥A)") { actions.screenshot(true) }
             button("trash", "Clear all (⌃⌥C)") { state.clear() }
         }
     }

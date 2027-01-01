@@ -50,6 +50,8 @@ final class AppState: ObservableObject {
 
     @Published var isDrawing = false
     @Published var inkVisible = true
+    /// While the user drags the rectangle of an area screenshot.
+    @Published var isSelectingArea = false
     @Published private(set) var board = Board.none
     /// The one monitor that shows the board.
     @Published private(set) var boardDisplay: CGDirectDisplayID?
