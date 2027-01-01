@@ -35,6 +35,8 @@ final class AppState: ObservableObject {
         NSColor(srgbRed: 1.00, green: 1.00, blue: 1.00, alpha: 1),
     ]
     static let sizes: [CGFloat] = [3, 5, 9, 16]
+    /// The toolbar never gets so faint that it cannot be found again.
+    static let toolbarOpacities = 0.3...1.0
     /// Seconds a fading stroke stays whole, then the seconds it takes to disappear.
     static let fadeHold = 1.2, fadeDuration = 0.8
 
@@ -51,6 +53,9 @@ final class AppState: ObservableObject {
     @Published private(set) var boardDisplay: CGDirectDisplayID?
     @Published var highlightsPointer = false
     @Published var spotlight = false
+    @Published var toolbarSettingsOpen = false
+    @Published var toolbarCollapsed: Bool { didSet { defaults.set(toolbarCollapsed, forKey: "toolbarCollapsed") } }
+    @Published var toolbarOpacity: Double { didSet { defaults.set(toolbarOpacity, forKey: "toolbarOpacity") } }
     @Published var tool: Tool { didSet { defaults.set(tool.rawValue, forKey: "tool") } }
     @Published var size: CGFloat { didSet { defaults.set(Double(size), forKey: "size") } }
     @Published var color: NSColor {
@@ -68,6 +73,9 @@ final class AppState: ObservableObject {
     private var fadeTimer: Timer?
 
     init() {
+        toolbarCollapsed = defaults.bool(forKey: "toolbarCollapsed")
+        let opacity = defaults.object(forKey: "toolbarOpacity") as? Double ?? 1
+        toolbarOpacity = AppState.toolbarOpacities.contains(opacity) ? opacity : 1
         tool = Tool(rawValue: defaults.string(forKey: "tool") ?? "") ?? .pen
         let storedSize = CGFloat(defaults.double(forKey: "size"))
         size = AppState.sizes.contains(storedSize) ? storedSize : 5

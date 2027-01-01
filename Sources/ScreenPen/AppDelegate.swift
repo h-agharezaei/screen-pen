@@ -65,6 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func stateChanged() {
         overlays.forEach { $0.refresh() }
         pointer.refresh()
+        toolbar.refresh()
         statusItem.button?.image = NSImage(
             systemSymbolName: state.isDrawing ? "pencil.tip.crop.circle.fill" : "pencil.tip.crop.circle",
             accessibilityDescription: "ScreenPen")
