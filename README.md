@@ -30,6 +30,7 @@ While drawing:
 
 | Key | Action |
 |---|---|
+| V | Select: click an item, drag to move it, Delete to remove it |
 | P H F | Pen, highlighter, fading pen |
 | L A R O | Line, arrow, rectangle, ellipse |
 | T E | Text, eraser |
@@ -37,7 +38,7 @@ While drawing:
 | 1–4 | Size |
 | Shift + drag | 45° lines, squares, circles |
 | ⌘Z, ⇧⌘Z | Undo, redo |
-| Delete | Clear all |
+| Delete | Clear all; with the select tool, only the selected item |
 | Esc | Stop drawing; the drawing stays and clicks reach the apps below |
 
 ## Toolbar

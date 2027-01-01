@@ -5,6 +5,7 @@ import SwiftUI
 extension Tool {
     var symbol: String {
         switch self {
+        case .select: return "arrow.up.and.down.and.arrow.left.and.right"
         case .pen: return "pencil.tip"
         case .highlighter: return "highlighter"
         case .fadingPen: return "wand.and.rays"
@@ -20,6 +21,7 @@ extension Tool {
 
     var label: String {
         switch self {
+        case .select: return "Select and move (V); Delete removes"
         case .pen: return "Pen (P)"
         case .highlighter: return "Highlighter (H)"
         case .fadingPen: return "Fading pen (F)"

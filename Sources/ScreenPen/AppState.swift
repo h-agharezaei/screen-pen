@@ -45,8 +45,13 @@ final class AppState: ObservableObject {
     let document = Document()
     /// Finished fading strokes; they never enter the document or its history.
     private(set) var fading: [(item: Item, end: TimeInterval)] = []
-    /// The stroke being drawn now.
+    /// The stroke being drawn now, or the item being moved.
     var live: Item?
+    /// The index of the selected item in the document.
+    private(set) var selection: Int?
+    /// The selected item while it follows the mouse. It is drawn as `live` then, and not in its old place.
+    private(set) var move: (index: Int, item: Item)?
+    private var grab: CGPoint?
 
     @Published var isDrawing = false
     @Published var inkVisible = true
@@ -61,7 +66,12 @@ final class AppState: ObservableObject {
     @Published var toolbarSettingsOpen = false
     @Published var toolbarCollapsed: Bool { didSet { defaults.set(toolbarCollapsed, forKey: "toolbarCollapsed") } }
     @Published var toolbarOpacity: Double { didSet { defaults.set(toolbarOpacity, forKey: "toolbarOpacity") } }
-    @Published var tool: Tool { didSet { defaults.set(tool.rawValue, forKey: "tool") } }
+    @Published var tool: Tool {
+        didSet {
+            defaults.set(tool.rawValue, forKey: "tool")
+            if tool != .select { deselect() }
+        }
+    }
     @Published var size: CGFloat { didSet { defaults.set(Double(size), forKey: "size") } }
     @Published var color: NSColor {
         didSet {
@@ -120,10 +130,67 @@ final class AppState: ObservableObject {
 
     func hideBoard() { board = .none }
 
-    func undo() { document.undo(); inkChanged(nil) }
-    func redo() { document.redo(); inkChanged(nil) }
+    func undo() { deselect(); document.undo(); inkChanged(nil) }
+    func redo() { deselect(); document.redo(); inkChanged(nil) }
+
+    // MARK: Selection
+
+    var selectedItem: Item? { move == nil ? selection.map { document.items[$0] } : live }
+
+    func select(at point: CGPoint) {
+        deselect()
+        selection = document.index(at: point)
+        grab = selection == nil ? nil : point
+        onLiveChange?(nil)
+    }
+
+    func dragSelection(to point: CGPoint) {
+        guard let selection, let grab else { return }
+        let offset = CGVector(dx: point.x - grab.x, dy: point.y - grab.y)
+        if move == nil {
+            guard hypot(offset.dx, offset.dy) >= 3 else { return } // A click that shook a little.
+            move = (selection, document.lifted(selection))
+            onInkChange?(move?.item.bounds)
+        }
+        let before = live
+        live = move?.item.moved(by: offset)
+        for item in [before, live] { if let item { onLiveChange?(item.bounds) } }
+    }
+
+    func dropSelection() {
+        grab = nil
+        guard let move, let item = live else { return }
+        self.move = nil
+        live = nil
+        document.replace(move.index, with: item)
+        selection = document.items.count - 1
+        onLiveChange?(item.bounds)
+        inkChanged(item.bounds)
+    }
+
+    func deleteSelection() {
+        guard move == nil, let selection else { return }
+        let area = document.items[selection].bounds
+        deselect()
+        document.remove(selection)
+        inkChanged(area)
+    }
+
+    /// Also puts an item that is being moved back in its place.
+    func deselect() {
+        guard selection != nil else { return }
+        selection = nil
+        grab = nil
+        if let move {
+            self.move = nil
+            live = nil
+            onInkChange?(move.item.bounds)
+        }
+        onLiveChange?(nil)
+    }
 
     func clear() {
+        deselect()
         document.clear()
         fading.removeAll()
         live = nil

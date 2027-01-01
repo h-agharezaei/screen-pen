@@ -1,3 +1,5 @@
+import CoreGraphics
+
 /// The committed drawing and its history.
 public final class Document {
     public private(set) var items: [Item] = []
@@ -20,6 +22,36 @@ public final class Document {
         // Erasing an empty screen should not become an undo step.
         if item.tool == .eraser && items.isEmpty { return }
         commit(items + [item])
+    }
+
+    /// The topmost visible item at `point`.
+    public func index(at point: CGPoint) -> Int? {
+        for i in items.indices.reversed() {
+            if items[i].covers(point) { return nil } // Erased: nothing below is visible here.
+            if items[i].isHit(at: point) { return i }
+        }
+        return nil
+    }
+
+    /// The item as it looks now, with the later eraser strokes that cut it.
+    public func lifted(_ index: Int) -> Item {
+        var item = items[index]
+        let area = item.bounds
+        item.erasures += items[(index + 1)...].filter { $0.tool == .eraser && $0.bounds.intersects(area) }
+        return item
+    }
+
+    /// Puts a moved item on top, so older eraser strokes do not cut it in its new place.
+    public func replace(_ index: Int, with item: Item) {
+        var new = items
+        new.remove(at: index)
+        commit(new + [item])
+    }
+
+    public func remove(_ index: Int) {
+        var new = items
+        new.remove(at: index)
+        commit(new)
     }
 
     public func clear() {
