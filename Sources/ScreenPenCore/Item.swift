@@ -3,7 +3,8 @@ import CoreText
 import Foundation
 
 public enum Tool: String, CaseIterable {
-    case pen, highlighter, fadingPen, line, arrow, rectangle, ellipse, text, number, eraser
+    /// `select` moves and deletes items and never makes one.
+    case select, pen, highlighter, fadingPen, line, arrow, rectangle, ellipse, text, number, eraser
 
     /// Tools that keep every point; the others keep only start and end.
     public var isFreehand: Bool {
@@ -32,6 +33,8 @@ public struct Item {
     public var color: CGColor
     public var width: CGFloat
     public var text: String
+    /// Eraser strokes that cut only this item. It carries them along when it moves.
+    public var erasures: [Item] = []
 
     public init(tool: Tool, points: [CGPoint], color: CGColor, width: CGFloat, text: String = "") {
         self.tool = tool
@@ -85,6 +88,58 @@ public struct Item {
         return Item.bounds(of: points[...], width: width)
     }
 
+    /// Close around what is visible, for the selection mark.
+    public var frame: CGRect {
+        if tool == .text, let first = points.first {
+            return CTLineGetBoundsWithOptions(textLine, []).offsetBy(dx: first.x, dy: first.y).insetBy(dx: -4, dy: -2)
+        }
+        let box = points.reduce(CGRect.null) { $0.union(CGRect(origin: $1, size: .zero)) }
+        let margin = (tool == .arrow ? max(width * 1.8, 7) : width / 2) + 4
+        return box.insetBy(dx: -margin, dy: -margin)
+    }
+
+    public func moved(by offset: CGVector) -> Item {
+        var item = self
+        item.points = points.map { CGPoint(x: $0.x + offset.dx, y: $0.y + offset.dy) }
+        item.erasures = erasures.map { $0.moved(by: offset) }
+        return item
+    }
+
+    /// Whether a click at `point` is on the item. Thin lines are a little easier to hit than they look.
+    func isHit(at point: CGPoint) -> Bool {
+        guard let start = points.first, let end = points.last, bounds.contains(point),
+              !erasures.contains(where: { $0.covers(point) }) else { return false }
+        switch tool {
+        case .select, .eraser:
+            return false
+        case .text:
+            return frame.contains(point)
+        case .number:
+            return hypot(point.x - start.x, point.y - start.y) <= width / 2
+        case .pen, .highlighter, .fadingPen:
+            return isNear(point, smoothPath(in: .infinite))
+        case .rectangle, .ellipse:
+            let rect = CGRect(x: min(start.x, end.x), y: min(start.y, end.y),
+                              width: abs(end.x - start.x), height: abs(end.y - start.y))
+            return isNear(point, tool == .rectangle ? CGPath(rect: rect, transform: nil)
+                                                    : CGPath(ellipseIn: rect, transform: nil))
+        case .line, .arrow:
+            let path = CGMutablePath()
+            path.move(to: start)
+            path.addLine(to: end)
+            return isNear(point, path) || tool == .arrow && hypot(point.x - end.x, point.y - end.y) <= max(width * 2, 8)
+        }
+    }
+
+    /// For an eraser stroke: whether it has removed everything below it at `point`.
+    func covers(_ point: CGPoint) -> Bool {
+        tool == .eraser && bounds.contains(point) && isNear(point, smoothPath(in: .infinite), extra: 0)
+    }
+
+    private func isNear(_ point: CGPoint, _ path: CGPath, extra: CGFloat = 10) -> Bool {
+        path.copy(strokingWithWidth: width + extra, lineCap: .round, lineJoin: .round, miterLimit: 10).contains(point)
+    }
+
     public static func bounds(of points: ArraySlice<CGPoint>, width: CGFloat) -> CGRect {
         let box = points.reduce(CGRect.null) { $0.union(CGRect(origin: $1, size: .zero)) }
         let margin = max(width * 3, 16)
@@ -102,6 +157,15 @@ public struct Item {
     /// `area` is the part being redrawn. Freehand strokes skip everything outside it, so only
     /// the nearby pieces of a long stroke cost time. The caller must clip to it.
     public func draw(in ctx: CGContext, opacity: CGFloat = 1, area: CGRect = .infinite) {
+        guard !erasures.isEmpty else { return drawWhole(in: ctx, opacity: opacity, area: area) }
+        // In a layer of its own, so the erasures do not reach what lies below.
+        ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+        drawWhole(in: ctx, opacity: opacity, area: area)
+        for erasure in erasures { erasure.drawWhole(in: ctx, opacity: 1, area: area) }
+        ctx.endTransparencyLayer()
+    }
+
+    private func drawWhole(in ctx: CGContext, opacity: CGFloat, area: CGRect) {
         guard let start = points.first, let end = points.last else { return }
         ctx.saveGState()
         defer { ctx.restoreGState() }
@@ -113,6 +177,8 @@ public struct Item {
         ctx.setLineJoin(.round)
 
         switch tool {
+        case .select:
+            break
         case .eraser:
             ctx.setBlendMode(.clear)
             fallthrough

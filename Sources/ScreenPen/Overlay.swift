@@ -113,7 +113,10 @@ final class InkView: TiledView {
     required init?(coder: NSCoder) { fatalError() }
 
     override func drawContent(in ctx: CGContext, area: CGRect) {
-        for item in state.document.items where item.bounds.intersects(area) { item.draw(in: ctx, area: area) }
+        for (index, item) in state.document.items.enumerated()
+        where index != state.move?.index && item.bounds.intersects(area) {
+            item.draw(in: ctx, area: area)
+        }
         if let item = state.live, item.tool == .eraser { item.draw(in: ctx, area: area) }
     }
 }
@@ -123,6 +126,8 @@ final class LiveView: TiledView {
     private let state: AppState
     private let onText: (CGPoint) -> Void
     private var brush: CGPoint?
+    /// The mouse button went down with the select tool.
+    private var isSelecting = false
 
     init(frame: NSRect, state: AppState, onText: @escaping (CGPoint) -> Void) {
         self.state = state
@@ -135,13 +140,17 @@ final class LiveView: TiledView {
     required init?(coder: NSCoder) { fatalError() }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override func cursorUpdate(with event: NSEvent) { NSCursor.crosshair.set() }
+    override func cursorUpdate(with event: NSEvent) { setCursor() }
+    private func setCursor() { (state.tool == .select ? NSCursor.arrow : .crosshair).set() }
 
     private func location(_ event: NSEvent) -> CGPoint {
         window?.convertPoint(toScreen: event.locationInWindow) ?? .zero
     }
 
-    override func mouseMoved(with event: NSEvent) { moveBrush(location(event)) }
+    override func mouseMoved(with event: NSEvent) {
+        setCursor()
+        moveBrush(location(event))
+    }
     override func mouseExited(with event: NSEvent) { moveBrush(nil) }
 
     private func moveBrush(_ point: CGPoint?) {
@@ -157,19 +166,23 @@ final class LiveView: TiledView {
     override func mouseDown(with event: NSEvent) {
         let point = location(event)
         if state.tool == .text { return onText(point) }
+        isSelecting = state.tool == .select
+        if isSelecting { return state.select(at: point) }
         state.live = state.makeItem(at: point)
         strokeChanged(at: point, from: nil)
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard state.live != nil else { return }
         let point = location(event)
+        if isSelecting { return state.dragSelection(to: point) }
+        guard state.live != nil else { return }
         let before = state.live
         state.live?.extend(to: point, constrained: event.modifierFlags.contains(.shift))
         strokeChanged(at: point, from: before)
     }
 
     override func mouseUp(with event: NSEvent) {
+        if isSelecting { return state.dropSelection() }
         guard let item = state.live else { return }
         state.live = nil
         state.commit(item)
@@ -192,7 +205,22 @@ final class LiveView: TiledView {
             stroke.item.draw(in: ctx, opacity: state.fadeOpacity(end: stroke.end), area: area)
         }
         if let item = state.live, item.tool != .eraser { item.draw(in: ctx, area: area) }
-        if state.isDrawing, !state.isSelectingArea, let brush, state.tool != .text { drawBrush(at: brush, in: ctx) }
+        guard state.isDrawing, !state.isSelectingArea else { return }
+        if state.tool == .select {
+            if let item = state.selectedItem { drawSelection(around: item.frame, in: ctx) }
+        } else if let brush, state.tool != .text {
+            drawBrush(at: brush, in: ctx)
+        }
+    }
+
+    /// White dashes on a dark line, visible on any background.
+    private func drawSelection(around rect: CGRect, in ctx: CGContext) {
+        ctx.setLineWidth(1.5)
+        ctx.setStrokeColor(CGColor(gray: 0, alpha: 0.7))
+        ctx.stroke(rect)
+        ctx.setLineDash(phase: 0, lengths: [5, 5])
+        ctx.setStrokeColor(CGColor(gray: 1, alpha: 1))
+        ctx.stroke(rect)
     }
 
     private func brushRect(at point: CGPoint) -> CGRect {

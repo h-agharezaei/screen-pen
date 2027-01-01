@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Key codes, not characters, so the shortcuts also work with a Persian layout.
     private let toolKeys: [Int: Tool] = [
+        kVK_ANSI_V: .select,
         kVK_ANSI_P: .pen, kVK_ANSI_H: .highlighter, kVK_ANSI_F: .fadingPen, kVK_ANSI_L: .line,
         kVK_ANSI_A: .arrow, kVK_ANSI_R: .rectangle, kVK_ANSI_O: .ellipse, kVK_ANSI_T: .text, kVK_ANSI_N: .number,
         kVK_ANSI_E: .eraser,
@@ -81,6 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             state.isDrawing = true
             keyCatcher.makeKeyAndOrderFront(nil)
         } else {
+            state.deselect()
             state.isDrawing = false
             state.hideBoard() // A board would hide the apps the user is going back to.
             keyCatcher.orderOut(nil)
@@ -120,6 +122,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func screensChanged() {
         textEditor.finish(keep: true)
+        state.deselect()
         state.live = nil
         if !NSScreen.screens.contains(where: { $0.displayID == state.boardDisplay }) { state.hideBoard() }
         rebuildOverlays()
@@ -141,7 +144,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if key == kVK_ANSI_Z && flags == [.command, .shift] { state.redo(); return true }
         guard flags.isEmpty else { return false }
         if key == kVK_Escape { setDrawing(false); return true }
-        if key == kVK_Delete { state.clear(); return true }
+        if key == kVK_Delete {
+            // With the select tool it never clears everything, not even when nothing is selected.
+            if state.tool == .select { state.deleteSelection() } else { state.clear() }
+            return true
+        }
         if let tool = toolKeys[key] { pick(tool); return true }
         if let index = sizeKeys.firstIndex(of: key) { state.size = AppState.sizes[index]; return true }
         return false
@@ -169,6 +176,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func takeScreenshot(selecting: Bool) {
         guard !state.isSelectingArea else { return }
         let toolbarWasVisible = toolbar.isVisible
+        state.deselect() // The mark does not belong in the picture.
         if selecting {
             textEditor.finish(keep: true)
             state.isSelectingArea = true

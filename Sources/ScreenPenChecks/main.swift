@@ -54,6 +54,31 @@ var moved = item(.number, [a], 36, text: "1")
 moved.extend(to: b)
 check(moved.points == [b], "a number follows the mouse until it is released")
 
+// Select and move
+let board = Document()
+board.add(item(.rectangle, [CGPoint(x: 0, y: 0), CGPoint(x: 200, y: 100)]))
+board.add(item(.line, [CGPoint(x: 0, y: 50), CGPoint(x: 200, y: 50)], 10))
+check(board.index(at: CGPoint(x: 100, y: 53)) == 1, "a click near a line selects it")
+check(board.index(at: CGPoint(x: 100, y: 75)) == nil, "the empty inside of a rectangle selects nothing")
+check(board.index(at: CGPoint(x: 1, y: 30)) == 0, "the edge of a rectangle selects it")
+board.add(item(.eraser, [CGPoint(x: 100, y: 40), CGPoint(x: 100, y: 60)], 20))
+check(board.index(at: CGPoint(x: 100, y: 50)) == nil, "an erased part cannot be selected")
+let up = CGVector(dx: 0, dy: 300)
+board.replace(1, with: board.lifted(1).moved(by: up))
+check(board.items.map(\.tool) == [.rectangle, .eraser, .line], "a moved item comes to the top")
+check(board.index(at: CGPoint(x: 30, y: 350)) == 2 && board.index(at: CGPoint(x: 30, y: 50)) == nil, "it is in its new place")
+check(board.index(at: CGPoint(x: 100, y: 350)) == nil, "its erased part moves along")
+board.undo()
+check(board.index(at: CGPoint(x: 30, y: 50)) == 1, "a move can be undone")
+board.remove(1)
+check(board.items.count == 2, "one item can be removed")
+for tool in [Tool.pen, .highlighter, .arrow, .ellipse, .number, .text] {
+    let one = Document()
+    one.add(item(tool, tool == .number || tool == .text ? [b] : [a, b], 20, text: "7"))
+    let spot = tool == .ellipse ? CGPoint(x: 50, y: 0) : tool == .text ? CGPoint(x: 103, y: 45) : b
+    check(one.index(at: spot) == 0 && one.index(at: CGPoint(x: 300, y: 300)) == nil, "\(tool) can be selected")
+}
+
 // Shift constraint
 var square = item(.rectangle, [a])
 square.extend(to: CGPoint(x: 100, y: -40), constrained: true)
@@ -83,6 +108,12 @@ check(alpha(450, 80) == 255, "a line is opaque")
 item(.eraser, [CGPoint(x: 400, y: 80), CGPoint(x: 500, y: 80)], 40).draw(in: ctx)
 check(alpha(450, 80) == 0, "the eraser leaves full transparency")
 check(alpha(200, 80) == 255, "the eraser leaves the rest alone")
+var cut = item(.line, [CGPoint(x: 40, y: 30), CGPoint(x: 400, y: 30)], 20)
+cut.erasures = [item(.eraser, [CGPoint(x: 200, y: 30)], 40)]
+item(.line, [CGPoint(x: 200, y: 10), CGPoint(x: 200, y: 50)], 10).draw(in: ctx)
+cut.draw(in: ctx)
+check(alpha(100, 30) == 255 && alpha(185, 30) == 0, "a carried erasure cuts its own item")
+check(alpha(200, 30) == 255, "and leaves the items below alone")
 let yellow = CGColor(srgbRed: 1, green: 0.84, blue: 0.1, alpha: 1)
 for (i, n) in ["1", "2", "3", "10", "128"].enumerated() {
     let size = [28, 36, 52, 80, 80][i]
