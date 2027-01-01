@@ -2,6 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 import Combine
 import ScreenPenCore
+import ServiceManagement
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let state = AppState()
@@ -179,6 +180,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSAlert(error: error).runModal()
     }
 
+    // MARK: Open at login
+
+    /// macOS keeps this setting, so it also follows a change made in System Settings.
+    @objc private func toggleOpenAtLogin() {
+        let service = SMAppService.mainApp
+        do {
+            switch service.status {
+            case .enabled: try service.unregister()
+            case .requiresApproval: SMAppService.openSystemSettingsLoginItems() // Turned off there by the user.
+            default: try service.register()
+            }
+        } catch {
+            report(error)
+        }
+    }
+
     // MARK: Menu
 
     private func setUpStatusItem() {
@@ -212,6 +229,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                          action: nil, keyEquivalent: "")
         }
         menu.addItem(.separator())
+        add("Open at login", #selector(toggleOpenAtLogin), on: SMAppService.mainApp.status == .enabled)
         menu.addItem(withTitle: "Quit ScreenPen", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
 }

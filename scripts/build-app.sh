@@ -5,8 +5,9 @@ cd "$(dirname "$0")/.."
 swift build -c release --product ScreenPen
 app=dist/ScreenPen.app
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Resources/Info.plist "$app/Contents/"
+cp Resources/AppIcon.icns "$app/Contents/Resources/"
 cp "$(swift build -c release --show-bin-path)/ScreenPen" "$app/Contents/MacOS/"
 xattr -cr "$app" # Finder and iCloud attributes make codesign fail.
 # With a certificate of this name, macOS keeps the Screen Recording permission after a rebuild. See README.md.
