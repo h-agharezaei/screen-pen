@@ -39,6 +39,7 @@ final class AppState: ObservableObject {
     static let toolbarOpacities = 0.3...1.0
     /// Diameter of the bright circle.
     static let spotlightSizes = 120.0...600.0
+    static let zooms = 1.5...4.0
     /// Seconds a fading stroke stays whole, then the seconds it takes to disappear.
     static let fadeHold = 1.2, fadeDuration = 0.8
 
@@ -62,6 +63,8 @@ final class AppState: ObservableObject {
     @Published private(set) var boardDisplay: CGDirectDisplayID?
     @Published var highlightsPointer = false
     @Published var spotlight = false
+    @Published var magnifies = false
+    @Published var zoom: Double { didSet { defaults.set(zoom, forKey: "zoom") } }
     @Published var spotlightSize: Double { didSet { defaults.set(spotlightSize, forKey: "spotlightSize") } }
     @Published var toolbarSettingsOpen = false
     @Published var toolbarCollapsed: Bool { didSet { defaults.set(toolbarCollapsed, forKey: "toolbarCollapsed") } }
@@ -93,6 +96,8 @@ final class AppState: ObservableObject {
         toolbarOpacity = AppState.toolbarOpacities.contains(opacity) ? opacity : 1
         let diameter = defaults.double(forKey: "spotlightSize")
         spotlightSize = AppState.spotlightSizes.contains(diameter) ? diameter : 260
+        let storedZoom = defaults.double(forKey: "zoom")
+        zoom = AppState.zooms.contains(storedZoom) ? storedZoom : 2
         tool = Tool(rawValue: defaults.string(forKey: "tool") ?? "") ?? .pen
         let storedSize = CGFloat(defaults.double(forKey: "size"))
         size = AppState.sizes.contains(storedSize) ? storedSize : 5

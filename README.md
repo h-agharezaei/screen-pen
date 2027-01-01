@@ -22,6 +22,7 @@ Work everywhere (⌃⌥ + key):
 | W | Board on the monitor under the mouse: none, white, black |
 | M | Highlight the mouse; it turns orange on a click |
 | L | Spotlight: dim the monitor under the mouse, except around it |
+| G | Magnifier: a lens around the mouse that enlarges the screen live |
 | S | Screenshot to the Desktop and clipboard |
 | A | The same for an area: drag a rectangle, or press Esc to cancel |
 | B | Show or hide the toolbar |
@@ -43,8 +44,8 @@ While drawing:
 
 ## Toolbar
 
-The arrow at the top collapses the toolbar to the current tool and expands it again. The gear opens two
-sliders: the opacity of the toolbar (30–100%) and the size of the spotlight. All of this is remembered.
+The arrow at the top collapses the toolbar to the current tool and expands it again. The gear opens the
+sliders: the opacity of the toolbar (30–100%), the size of the spotlight and the zoom of the magnifier. All of this is remembered.
 
 ## Open at login
 
@@ -53,7 +54,7 @@ turned it on.
 
 ## Permissions
 
-Drawing needs none. Screenshots need Screen Recording (System Settings > Privacy & Security).
+Drawing needs none. Screenshots and the magnifier need Screen Recording (System Settings > Privacy & Security).
 Without a certificate the app is signed ad hoc, and macOS asks for it again after a rebuild. To avoid that,
 create a certificate once: Keychain Access > Certificate Assistant > Create a Certificate, name `ScreenPen Dev`,
 type Code Signing. `build-app.sh` then uses it (set `SIGN_IDENTITY` for another name).
@@ -61,6 +62,6 @@ type Code Signing. `build-app.sh` then uses it (set `SIGN_IDENTITY` for another 
 ## Layout
 
 - `Sources/ScreenPenCore`: items, rendering and undo history, without any UI
-- `Sources/ScreenPen`: overlay windows, mouse effects, toolbar, shortcuts, menu
+- `Sources/ScreenPen`: overlay windows, mouse effects, magnifier, toolbar, shortcuts, menu
 - `Sources/ScreenPenChecks`: checks for the core
 - `scripts/make-icon.swift`: draws `Resources/AppIcon.icns`
