@@ -32,6 +32,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // objectWillChange fires before the change, so read the state on the next turn.
         subscription = state.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in self?.stateChanged() }
 
+        pointer.onMagnifierStop = { [weak self] error in
+            self?.state.magnifies = false
+            self?.report(error)
+        }
         keyCatcher.onKey = { [weak self] in self?.handleKey($0) ?? false }
         textEditor.onCommit = { [weak self] in self?.state.commit($0) }
         textEditor.onClose = { [weak self] in
@@ -44,6 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             pickTool: { [weak self] in self?.pick($0) },
             cycleBoard: { [weak self] in self?.cycleBoard() },
             customColor: { [weak self] in self?.showColorPanel() },
+            toggleMagnifier: { [weak self] in self?.toggleMagnifier() },
             screenshot: { [weak self] in self?.takeScreenshot(selecting: $0) }))
         rebuildOverlays()
         toolbar.orderFrontRegardless()
@@ -56,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         hotKeys.register(kVK_ANSI_W, name: "⌃⌥W") { [weak self] in self?.cycleBoard() }
         hotKeys.register(kVK_ANSI_M, name: "⌃⌥M") { [weak self] in self?.toggleHighlight() }
         hotKeys.register(kVK_ANSI_L, name: "⌃⌥L") { [weak self] in self?.toggleSpotlight() }
+        hotKeys.register(kVK_ANSI_G, name: "⌃⌥G") { [weak self] in self?.toggleMagnifier() }
         hotKeys.register(kVK_ANSI_S, name: "⌃⌥S") { [weak self] in self?.takeScreenshot() }
         hotKeys.register(kVK_ANSI_A, name: "⌃⌥A") { [weak self] in self?.takeAreaScreenshot() }
         hotKeys.register(kVK_ANSI_B, name: "⌃⌥B") { [weak self] in self?.toggleToolbar() }
@@ -93,6 +99,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func toggleInk() { state.inkVisible.toggle() }
     @objc private func toggleHighlight() { state.highlightsPointer.toggle() }
     @objc private func toggleSpotlight() { state.spotlight.toggle() }
+    @objc private func toggleMagnifier() {
+        if !state.magnifies && !CGPreflightScreenCaptureAccess() {
+            CGRequestScreenCaptureAccess() // macOS shows its own prompt with a link to System Settings.
+            return
+        }
+        state.magnifies.toggle()
+    }
     @objc private func clearAll() { state.clear() }
 
     private func pick(_ tool: Tool) {
@@ -241,6 +254,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add("Next board", #selector(cycleBoard), "w")
         add("Highlight the mouse", #selector(toggleHighlight), "m", on: state.highlightsPointer)
         add("Spotlight", #selector(toggleSpotlight), "l", on: state.spotlight)
+        add("Magnifier", #selector(toggleMagnifier), "g", on: state.magnifies)
         add("Screenshot", #selector(takeScreenshot as () -> Void), "s")
         add("Screenshot of an area", #selector(takeAreaScreenshot), "a")
         add("Clear all", #selector(clearAll), "c")

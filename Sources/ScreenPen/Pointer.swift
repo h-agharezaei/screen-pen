@@ -1,25 +1,37 @@
 import AppKit
 
-/// The mouse highlight and the spotlight. They follow the pointer in any app, also when not drawing.
+/// The mouse highlight, the spotlight and the magnifier. They follow the pointer in any app, also when not drawing.
 final class PointerEffects {
     private let state: AppState
     private var panels: [PointerPanel] = []
     private var timer: Timer?
     private var last: (point: CGPoint, pressed: Bool)?
+    /// Called when the magnifier cannot go on, with nil when the user stopped it from the menu bar.
+    var onMagnifierStop: ((Error?) -> Void)?
 
     init(state: AppState) { self.state = state }
 
     func rebuild() {
-        panels.forEach { $0.close() }
+        panels.forEach {
+            $0.magnifier.stop()
+            $0.close()
+        }
         panels = NSScreen.screens.map(PointerPanel.init)
+        for panel in panels {
+            panel.magnifier.onStop = { [weak self] error in
+                self?.panels.forEach { $0.stopMagnifier() } // Now, or the next mouse move starts it again.
+                self?.onMagnifierStop?(error)
+            }
+        }
         refresh()
     }
 
     func refresh() {
         // In an area screenshot they would only mark the corner where the drag ended.
-        let on = (state.highlightsPointer || state.spotlight) && !state.isSelectingArea
+        let on = (state.highlightsPointer || state.spotlight || state.magnifies) && !state.isSelectingArea
         for panel in panels {
-            panel.show(highlight: state.highlightsPointer, spotlight: state.spotlight, size: state.spotlightSize)
+            panel.show(state)
+            if !on || !state.magnifies { panel.stopMagnifier() }
             if !on { panel.orderOut(nil) } else if !panel.isVisible { panel.orderFrontRegardless() }
         }
         guard on else {
@@ -50,9 +62,14 @@ private final class PointerPanel: NSPanel {
 
     private let highlight = CALayer()
     private let shade = CALayer()
+    let magnifier = Magnifier()
+    private let display: CGDirectDisplayID?
     private var spotlight = false
+    /// Nil when the magnifier is off.
+    private var zoom: CGFloat?
 
     init(screen: NSScreen) {
+        display = screen.displayID
         super.init(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
         level = NSWindow.Level(OverlayPanel.overlayLevel.rawValue + 1)
@@ -77,6 +94,7 @@ private final class PointerPanel: NSPanel {
         let view = NSView(frame: NSRect(origin: .zero, size: screen.frame.size))
         view.wantsLayer = true
         view.layer?.addSublayer(shade)
+        view.layer?.addSublayer(magnifier.lens)
         view.layer?.addSublayer(highlight)
         contentView = view
         setFrame(screen.frame, display: false)
@@ -87,26 +105,38 @@ private final class PointerPanel: NSPanel {
     // Do not let AppKit push the panel below the menu bar.
     override func constrainFrameRect(_ rect: NSRect, to screen: NSScreen?) -> NSRect { rect }
 
-    /// `size` is the diameter of the bright circle.
-    func show(highlight showsHighlight: Bool, spotlight: Bool, size: CGFloat) {
-        self.spotlight = spotlight
-        let side = size + 2 * shade.borderWidth
+    func show(_ state: AppState) {
+        spotlight = state.spotlight
+        zoom = state.magnifies ? state.zoom : nil
+        let side = state.spotlightSize + 2 * shade.borderWidth
         withoutAnimation {
             shade.bounds = CGRect(x: 0, y: 0, width: side, height: side)
             shade.cornerRadius = side / 2
-            highlight.isHidden = !showsHighlight
+            highlight.isHidden = !state.highlightsPointer
             if !spotlight { shade.isHidden = true }
         }
+    }
+
+    func stopMagnifier() {
+        zoom = nil
+        magnifier.stop()
     }
 
     /// The highlight shrinks and turns orange while a mouse button is down.
     func move(to point: CGPoint, pressed: Bool) {
         let local = CGPoint(x: point.x - frame.minX, y: point.y - frame.minY)
+        // Only the monitor with the pointer is captured.
+        if zoom != nil, let display, NSMouseInRect(point, frame, false) {
+            magnifier.start(display: display, scale: backingScaleFactor, window: CGWindowID(windowNumber))
+        } else {
+            magnifier.stop()
+        }
         let color = pressed ? NSColor.systemOrange : .systemYellow
         withoutAnimation {
             // Only the monitor with the pointer is dimmed.
             shade.isHidden = !spotlight || !NSMouseInRect(point, frame, false)
             shade.position = local
+            if let zoom { magnifier.move(to: local, on: frame.size, zoom: zoom) }
             highlight.position = local
             highlight.backgroundColor = color.withAlphaComponent(pressed ? 0.55 : 0.35).cgColor
             highlight.borderColor = color.cgColor
