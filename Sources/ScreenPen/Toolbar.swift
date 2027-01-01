@@ -81,10 +81,19 @@ struct ToolbarView: View {
     }
 
     private var settings: some View {
+        VStack(spacing: 6) {
+            slider("Opacity \(Int((state.toolbarOpacity * 100).rounded()))%", $state.toolbarOpacity,
+                   AppState.toolbarOpacities, "Toolbar opacity")
+            slider("Spotlight \(Int(state.spotlightSize.rounded()))", $state.spotlightSize,
+                   AppState.spotlightSizes, "Spotlight size")
+        }
+    }
+
+    private func slider(_ title: String, _ value: Binding<Double>, _ range: ClosedRange<Double>,
+                        _ help: String) -> some View {
         VStack(spacing: 2) {
-            Text("Opacity \(Int((state.toolbarOpacity * 100).rounded()))%").font(.system(size: 9)).monospacedDigit().fixedSize()
-            Slider(value: $state.toolbarOpacity, in: AppState.toolbarOpacities).controlSize(.mini)
-                .accessibilityLabel("Toolbar opacity")
+            Text(title).font(.system(size: 9)).monospacedDigit().fixedSize()
+            Slider(value: value, in: range).controlSize(.mini).help(help).accessibilityLabel(help)
         }
     }
 
