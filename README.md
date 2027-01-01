@@ -38,6 +38,11 @@ While drawing:
 | Delete | Clear all |
 | Esc | Stop drawing; the drawing stays and clicks reach the apps below |
 
+## Toolbar
+
+The arrow at the top collapses the toolbar to the current tool and expands it again. The gear opens the opacity
+slider (30–100%). Both are remembered.
+
 ## Permissions
 
 Drawing needs none. Screenshots need Screen Recording (System Settings > Privacy & Security).
