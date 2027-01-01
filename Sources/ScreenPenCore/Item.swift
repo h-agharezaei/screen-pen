@@ -3,7 +3,7 @@ import CoreText
 import Foundation
 
 public enum Tool: String, CaseIterable {
-    case pen, highlighter, fadingPen, line, arrow, rectangle, ellipse, text, eraser
+    case pen, highlighter, fadingPen, line, arrow, rectangle, ellipse, text, number, eraser
 
     /// Tools that keep every point; the others keep only start and end.
     public var isFreehand: Bool {
@@ -13,12 +13,13 @@ public enum Tool: String, CaseIterable {
         }
     }
 
-    /// Stroke width (or font size, for text) for a chosen base size.
+    /// Stroke width (or font size for text, diameter for a number) for a chosen base size.
     public func width(for size: CGFloat) -> CGFloat {
         switch self {
         case .highlighter: return size * 4
         case .eraser: return size * 5
         case .text: return size * 4 + 12
+        case .number: return size * 4 + 16
         default: return size
         }
     }
@@ -45,6 +46,8 @@ public struct Item {
         guard let start = points.first else { points = [point]; return }
         if tool.isFreehand {
             if points.last != point { points.append(point) }
+        } else if tool == .number {
+            points = [point] // The circle follows the mouse until it is released.
         } else {
             points = [start, constrained ? constrain(point, from: start) : point]
         }
@@ -67,7 +70,7 @@ public struct Item {
     /// A click without a drag makes a dot with a freehand tool and nothing with a shape.
     public var isEmpty: Bool {
         if tool == .text { return text.trimmingCharacters(in: .whitespaces).isEmpty }
-        if tool.isFreehand { return points.isEmpty }
+        if tool.isFreehand || tool == .number { return points.isEmpty }
         guard points.count == 2 else { return true }
         return hypot(points[1].x - points[0].x, points[1].y - points[0].y) < 2
     }
@@ -130,6 +133,8 @@ public struct Item {
             ctx.textMatrix = .identity
             ctx.textPosition = start
             CTLineDraw(textLine, ctx)
+        case .number:
+            drawNumber(at: start, in: ctx)
         }
     }
 
@@ -163,6 +168,42 @@ public struct Item {
             add(to: last, control: last)
         }
         return path
+    }
+
+    /// A filled circle with a thin edge, so it also stands out on its own color.
+    private func drawNumber(at center: CGPoint, in ctx: CGContext) {
+        let edge = max(width / 20, 1.5)
+        let circle = CGRect(x: center.x - width / 2, y: center.y - width / 2, width: width, height: width)
+        ctx.fillEllipse(in: circle)
+        let ink = contrastColor
+        ctx.setStrokeColor(ink)
+        ctx.setLineWidth(edge)
+        ctx.strokeEllipse(in: circle.insetBy(dx: edge / 2, dy: edge / 2))
+
+        func line(_ size: CGFloat) -> CTLine {
+            let font = CTFontCreateUIFontForLanguage(.emphasizedSystem, size, nil)!
+            return CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [
+                NSAttributedString.Key(kCTFontAttributeName as String): font,
+                NSAttributedString.Key(kCTForegroundColorAttributeName as String): ink,
+            ]))
+        }
+        var digits = line(width * 0.6)
+        var box = CTLineGetBoundsWithOptions(digits, .useGlyphPathBounds)
+        if box.width > width * 0.66 {
+            digits = line(width * 0.6 * width * 0.66 / box.width)
+            box = CTLineGetBoundsWithOptions(digits, .useGlyphPathBounds)
+        }
+        ctx.textMatrix = .identity
+        ctx.textPosition = CGPoint(x: center.x - box.midX, y: center.y - box.midY)
+        CTLineDraw(digits, ctx)
+    }
+
+    /// Black on light colors, white on dark ones.
+    private var contrastColor: CGColor {
+        let c = color.converted(to: CGColorSpace(name: CGColorSpace.sRGB)!, intent: .defaultIntent, options: nil)?
+            .components ?? [0, 0, 0, 1]
+        let brightness = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
+        return CGColor(gray: brightness > 0.6 ? 0 : 1, alpha: 1)
     }
 
     private func drawArrow(from s: CGPoint, to e: CGPoint, in ctx: CGContext) {

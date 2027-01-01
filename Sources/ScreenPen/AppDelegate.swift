@@ -17,7 +17,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Key codes, not characters, so the shortcuts also work with a Persian layout.
     private let toolKeys: [Int: Tool] = [
         kVK_ANSI_P: .pen, kVK_ANSI_H: .highlighter, kVK_ANSI_F: .fadingPen, kVK_ANSI_L: .line,
-        kVK_ANSI_A: .arrow, kVK_ANSI_R: .rectangle, kVK_ANSI_O: .ellipse, kVK_ANSI_T: .text, kVK_ANSI_E: .eraser,
+        kVK_ANSI_A: .arrow, kVK_ANSI_R: .rectangle, kVK_ANSI_O: .ellipse, kVK_ANSI_T: .text, kVK_ANSI_N: .number,
+        kVK_ANSI_E: .eraser,
     ]
     private let sizeKeys = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4]
 

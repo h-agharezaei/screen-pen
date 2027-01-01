@@ -202,7 +202,8 @@ final class LiveView: TiledView {
 
     private func drawBrush(at point: CGPoint, in ctx: CGContext) {
         let rect = brushRect(at: point)
-        if state.tool != .eraser && state.live == nil {
+        // For the eraser and the number the rings alone show the size, without covering what is there.
+        if state.tool != .eraser && state.tool != .number && state.live == nil {
             ctx.setFillColor(state.color.withAlphaComponent(state.tool == .highlighter ? 0.4 : 1).cgColor)
             ctx.fillEllipse(in: rect)
         }

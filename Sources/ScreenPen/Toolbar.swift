@@ -13,6 +13,7 @@ extension Tool {
         case .rectangle: return "rectangle"
         case .ellipse: return "circle"
         case .text: return "textformat"
+        case .number: return "1.circle"
         case .eraser: return "eraser"
         }
     }
@@ -27,6 +28,7 @@ extension Tool {
         case .rectangle: return "Rectangle (R)"
         case .ellipse: return "Ellipse (O)"
         case .text: return "Text (T)"
+        case .number: return "Number (N)"
         case .eraser: return "Eraser (E)"
         }
     }
