@@ -2,7 +2,8 @@ import AppKit
 
 enum Screenshot {
     /// Saves the screen under the mouse to the Desktop and copies it to the clipboard.
-    static func take(hiding toolbar: NSWindow, completion: @escaping (Error?) -> Void) {
+    /// With `selecting`, the user first drags a rectangle, as with ⇧⌘4; Escape cancels.
+    static func take(selecting: Bool, hiding toolbar: NSWindow, completion: @escaping (Error?) -> Void) {
         guard CGPreflightScreenCaptureAccess() else {
             // macOS shows its own prompt with a link to System Settings.
             CGRequestScreenCaptureAccess()
@@ -23,10 +24,11 @@ enum Screenshot {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-            process.arguments = ["-x", "-R\(rect)", file.path]
+            process.arguments = ["-x"] + (selecting ? ["-i", "-s"] : ["-R\(rect)"]) + [file.path]
             process.terminationHandler = { _ in
                 DispatchQueue.main.async {
                     toolbar.orderFrontRegardless()
+                    if selecting && !FileManager.default.fileExists(atPath: file.path) { return completion(nil) }
                     guard let image = NSImage(contentsOf: file) else {
                         return completion(CocoaError(.fileWriteUnknown))
                     }

@@ -16,7 +16,8 @@ final class PointerEffects {
     }
 
     func refresh() {
-        let on = state.highlightsPointer || state.spotlight
+        // In an area screenshot they would only mark the corner where the drag ended.
+        let on = (state.highlightsPointer || state.spotlight) && !state.isSelectingArea
         for panel in panels {
             panel.show(highlight: state.highlightsPointer, spotlight: state.spotlight, size: state.spotlightSize)
             if !on { panel.orderOut(nil) } else if !panel.isVisible { panel.orderFrontRegardless() }

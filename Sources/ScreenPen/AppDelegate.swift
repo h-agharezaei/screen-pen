@@ -43,7 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             pickTool: { [weak self] in self?.pick($0) },
             cycleBoard: { [weak self] in self?.cycleBoard() },
             customColor: { [weak self] in self?.showColorPanel() },
-            screenshot: { [weak self] in self?.takeScreenshot() }))
+            screenshot: { [weak self] in self?.takeScreenshot(selecting: $0) }))
         rebuildOverlays()
         toolbar.orderFrontRegardless()
         setUpStatusItem()
@@ -56,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         hotKeys.register(kVK_ANSI_M, name: "⌃⌥M") { [weak self] in self?.toggleHighlight() }
         hotKeys.register(kVK_ANSI_L, name: "⌃⌥L") { [weak self] in self?.toggleSpotlight() }
         hotKeys.register(kVK_ANSI_S, name: "⌃⌥S") { [weak self] in self?.takeScreenshot() }
+        hotKeys.register(kVK_ANSI_A, name: "⌃⌥A") { [weak self] in self?.takeAreaScreenshot() }
         hotKeys.register(kVK_ANSI_B, name: "⌃⌥B") { [weak self] in self?.toggleToolbar() }
 
         NotificationCenter.default.addObserver(self, selector: #selector(screensChanged),
@@ -162,15 +163,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func colorPicked(_ panel: NSColorPanel) { state.color = panel.color }
 
-    @objc private func takeScreenshot() {
-        guard toolbar.isVisible else {
-            // Take it all the same, and leave the toolbar hidden afterwards.
-            return Screenshot.take(hiding: toolbar) { [weak self] error in
-                self?.toolbar.orderOut(nil)
-                self?.report(error)
-            }
+    @objc private func takeScreenshot() { takeScreenshot(selecting: false) }
+    @objc private func takeAreaScreenshot() { takeScreenshot(selecting: true) }
+
+    private func takeScreenshot(selecting: Bool) {
+        guard !state.isSelectingArea else { return }
+        let toolbarWasVisible = toolbar.isVisible
+        if selecting {
+            textEditor.finish(keep: true)
+            state.isSelectingArea = true
+            keyCatcher.orderOut(nil) // Escape must cancel the selection, not stop the drawing.
         }
-        Screenshot.take(hiding: toolbar) { [weak self] in self?.report($0) }
+        Screenshot.take(selecting: selecting, hiding: toolbar) { [weak self] error in
+            guard let self else { return }
+            if !toolbarWasVisible { self.toolbar.orderOut(nil) }
+            if selecting {
+                self.state.isSelectingArea = false
+                if self.state.isDrawing { self.keyCatcher.makeKeyAndOrderFront(nil) }
+            }
+            self.report(error)
+        }
     }
 
     private func report(_ error: Error?) {
@@ -221,7 +233,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add("Next board", #selector(cycleBoard), "w")
         add("Highlight the mouse", #selector(toggleHighlight), "m", on: state.highlightsPointer)
         add("Spotlight", #selector(toggleSpotlight), "l", on: state.spotlight)
-        add("Screenshot", #selector(takeScreenshot), "s")
+        add("Screenshot", #selector(takeScreenshot as () -> Void), "s")
+        add("Screenshot of an area", #selector(takeAreaScreenshot), "a")
         add("Clear all", #selector(clearAll), "c")
         if !hotKeys.failed.isEmpty {
             menu.addItem(.separator())

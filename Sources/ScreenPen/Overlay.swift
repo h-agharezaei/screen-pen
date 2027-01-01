@@ -44,7 +44,7 @@ final class OverlayPanel: NSPanel {
     override func constrainFrameRect(_ rect: NSRect, to screen: NSScreen?) -> NSRect { rect }
 
     func refresh() {
-        ignoresMouseEvents = !state.isDrawing
+        ignoresMouseEvents = !state.isDrawing || state.isSelectingArea
         // While drawing, an almost invisible fill makes the window server deliver every click here.
         let board = state.boardDisplay == display ? state.board.color : nil
         let fill = board ?? NSColor(white: 0, alpha: state.isDrawing ? 0.01 : 0)
@@ -192,7 +192,7 @@ final class LiveView: TiledView {
             stroke.item.draw(in: ctx, opacity: state.fadeOpacity(end: stroke.end), area: area)
         }
         if let item = state.live, item.tool != .eraser { item.draw(in: ctx, area: area) }
-        if state.isDrawing, let brush, state.tool != .text { drawBrush(at: brush, in: ctx) }
+        if state.isDrawing, !state.isSelectingArea, let brush, state.tool != .text { drawBrush(at: brush, in: ctx) }
     }
 
     private func brushRect(at point: CGPoint) -> CGRect {
