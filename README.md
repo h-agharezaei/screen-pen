@@ -32,6 +32,7 @@ While drawing:
 | P H F | Pen, highlighter, fading pen |
 | L A R O | Line, arrow, rectangle, ellipse |
 | T E | Text, eraser |
+| N | Numbered circles: each click places the next number; clearing starts again from 1 |
 | 1–4 | Size |
 | Shift + drag | 45° lines, squares, circles |
 | ⌘Z, ⇧⌘Z | Undo, redo |

@@ -36,6 +36,24 @@ check(!doc.canRedo, "a new item drops the redo history")
 doc.add(item(.text, [a], text: "  "))
 check(doc.items.count == 2, "blank text is ignored")
 
+// Numbers
+let steps = Document()
+func step() { steps.add(item(.number, [a], 36, text: String(steps.nextNumber))) }
+check(steps.nextNumber == 1, "numbers start at 1")
+step(); step(); step()
+check(steps.items.map(\.text) == ["1", "2", "3"], "each number follows the last")
+steps.undo()
+check(steps.nextNumber == 3, "undo takes the count back")
+steps.redo()
+check(steps.nextNumber == 4, "redo moves it on")
+steps.clear()
+check(steps.nextNumber == 1, "clear starts again from 1")
+steps.undo()
+check(steps.nextNumber == 4, "undoing a clear restores the count")
+var moved = item(.number, [a], 36, text: "1")
+moved.extend(to: b)
+check(moved.points == [b], "a number follows the mouse until it is released")
+
 // Shift constraint
 var square = item(.rectangle, [a])
 square.extend(to: CGPoint(x: 100, y: -40), constrained: true)
@@ -65,6 +83,12 @@ check(alpha(450, 80) == 255, "a line is opaque")
 item(.eraser, [CGPoint(x: 400, y: 80), CGPoint(x: 500, y: 80)], 40).draw(in: ctx)
 check(alpha(450, 80) == 0, "the eraser leaves full transparency")
 check(alpha(200, 80) == 255, "the eraser leaves the rest alone")
+let yellow = CGColor(srgbRed: 1, green: 0.84, blue: 0.1, alpha: 1)
+for (i, n) in ["1", "2", "3", "10", "128"].enumerated() {
+    let size = [28, 36, 52, 80, 80][i]
+    Item(tool: .number, points: [CGPoint(x: 560 + i * 72, y: 160)], color: i % 2 == 0 ? red : yellow,
+         width: CGFloat(size), text: n).draw(in: ctx)
+}
 
 // Redrawing in tiles must give the same picture as drawing everything at once.
 func render(_ tiles: [CGRect], _ item: Item) -> [UInt8] {

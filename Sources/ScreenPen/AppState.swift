@@ -87,7 +87,8 @@ final class AppState: ObservableObject {
     }
 
     func makeItem(at point: CGPoint) -> Item {
-        Item(tool: tool, points: [point], color: color.cgColor, width: tool.width(for: size))
+        Item(tool: tool, points: [point], color: color.cgColor, width: tool.width(for: size),
+             text: tool == .number ? String(document.nextNumber) : "")
     }
 
     func commit(_ item: Item) {

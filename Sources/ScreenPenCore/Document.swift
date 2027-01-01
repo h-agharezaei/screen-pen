@@ -10,6 +10,11 @@ public final class Document {
     public var canUndo: Bool { !undoStack.isEmpty }
     public var canRedo: Bool { !redoStack.isEmpty }
 
+    /// Follows the highest number on the screen, so undo and clear also take the count back.
+    public var nextNumber: Int {
+        (items.filter { $0.tool == .number }.compactMap { Int($0.text) }.max() ?? 0) + 1
+    }
+
     public func add(_ item: Item) {
         guard !item.isEmpty else { return }
         // Erasing an empty screen should not become an undo step.
