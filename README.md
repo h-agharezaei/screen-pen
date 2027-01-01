@@ -44,6 +44,11 @@ While drawing:
 The arrow at the top collapses the toolbar to the current tool and expands it again. The gear opens the opacity
 slider (30–100%). Both are remembered.
 
+## Open at login
+
+Menu bar icon > Open at login. Turn it on from the copy in Applications, because macOS opens the copy that
+turned it on.
+
 ## Permissions
 
 Drawing needs none. Screenshots need Screen Recording (System Settings > Privacy & Security).
@@ -56,3 +61,4 @@ type Code Signing. `build-app.sh` then uses it (set `SIGN_IDENTITY` for another 
 - `Sources/ScreenPenCore`: items, rendering and undo history, without any UI
 - `Sources/ScreenPen`: overlay windows, mouse effects, toolbar, shortcuts, menu
 - `Sources/ScreenPenChecks`: checks for the core
+- `scripts/make-icon.swift`: draws `Resources/AppIcon.icns`
