@@ -41,8 +41,8 @@ While drawing:
 
 ## Toolbar
 
-The arrow at the top collapses the toolbar to the current tool and expands it again. The gear opens the opacity
-slider (30–100%). Both are remembered.
+The arrow at the top collapses the toolbar to the current tool and expands it again. The gear opens two
+sliders: the opacity of the toolbar (30–100%) and the size of the spotlight. All of this is remembered.
 
 ## Open at login
 

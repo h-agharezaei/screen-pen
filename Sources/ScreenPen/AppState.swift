@@ -37,6 +37,8 @@ final class AppState: ObservableObject {
     static let sizes: [CGFloat] = [3, 5, 9, 16]
     /// The toolbar never gets so faint that it cannot be found again.
     static let toolbarOpacities = 0.3...1.0
+    /// Diameter of the bright circle.
+    static let spotlightSizes = 120.0...600.0
     /// Seconds a fading stroke stays whole, then the seconds it takes to disappear.
     static let fadeHold = 1.2, fadeDuration = 0.8
 
@@ -53,6 +55,7 @@ final class AppState: ObservableObject {
     @Published private(set) var boardDisplay: CGDirectDisplayID?
     @Published var highlightsPointer = false
     @Published var spotlight = false
+    @Published var spotlightSize: Double { didSet { defaults.set(spotlightSize, forKey: "spotlightSize") } }
     @Published var toolbarSettingsOpen = false
     @Published var toolbarCollapsed: Bool { didSet { defaults.set(toolbarCollapsed, forKey: "toolbarCollapsed") } }
     @Published var toolbarOpacity: Double { didSet { defaults.set(toolbarOpacity, forKey: "toolbarOpacity") } }
@@ -76,6 +79,8 @@ final class AppState: ObservableObject {
         toolbarCollapsed = defaults.bool(forKey: "toolbarCollapsed")
         let opacity = defaults.object(forKey: "toolbarOpacity") as? Double ?? 1
         toolbarOpacity = AppState.toolbarOpacities.contains(opacity) ? opacity : 1
+        let diameter = defaults.double(forKey: "spotlightSize")
+        spotlightSize = AppState.spotlightSizes.contains(diameter) ? diameter : 260
         tool = Tool(rawValue: defaults.string(forKey: "tool") ?? "") ?? .pen
         let storedSize = CGFloat(defaults.double(forKey: "size"))
         size = AppState.sizes.contains(storedSize) ? storedSize : 5

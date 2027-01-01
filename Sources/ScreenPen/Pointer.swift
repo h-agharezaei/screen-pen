@@ -18,7 +18,7 @@ final class PointerEffects {
     func refresh() {
         let on = state.highlightsPointer || state.spotlight
         for panel in panels {
-            panel.show(highlight: state.highlightsPointer, spotlight: state.spotlight)
+            panel.show(highlight: state.highlightsPointer, spotlight: state.spotlight, size: state.spotlightSize)
             if !on { panel.orderOut(nil) } else if !panel.isVisible { panel.orderFrontRegardless() }
         }
         guard on else {
@@ -46,7 +46,6 @@ final class PointerEffects {
 /// Covers one screen, above the drawing and below the toolbar. Clicks always pass through.
 private final class PointerPanel: NSPanel {
     private static let highlightSize: CGFloat = 56
-    private static let spotlightSize: CGFloat = 260
 
     private let highlight = CALayer()
     private let shade = CALayer()
@@ -67,11 +66,7 @@ private final class PointerPanel: NSPanel {
 
         // A ring with a border wide enough to cover this screen from any pointer position on it.
         // Only its position changes, so nothing full-screen is redrawn while the mouse moves.
-        let reach = hypot(screen.frame.width, screen.frame.height)
-        let side = Self.spotlightSize + 2 * reach
-        shade.bounds = CGRect(x: 0, y: 0, width: side, height: side)
-        shade.cornerRadius = side / 2
-        shade.borderWidth = reach
+        shade.borderWidth = hypot(screen.frame.width, screen.frame.height)
         shade.borderColor = CGColor(gray: 0, alpha: 0.6)
 
         highlight.bounds = CGRect(x: 0, y: 0, width: Self.highlightSize, height: Self.highlightSize)
@@ -91,9 +86,13 @@ private final class PointerPanel: NSPanel {
     // Do not let AppKit push the panel below the menu bar.
     override func constrainFrameRect(_ rect: NSRect, to screen: NSScreen?) -> NSRect { rect }
 
-    func show(highlight showsHighlight: Bool, spotlight: Bool) {
+    /// `size` is the diameter of the bright circle.
+    func show(highlight showsHighlight: Bool, spotlight: Bool, size: CGFloat) {
         self.spotlight = spotlight
+        let side = size + 2 * shade.borderWidth
         withoutAnimation {
+            shade.bounds = CGRect(x: 0, y: 0, width: side, height: side)
+            shade.cornerRadius = side / 2
             highlight.isHidden = !showsHighlight
             if !spotlight { shade.isHidden = true }
         }
